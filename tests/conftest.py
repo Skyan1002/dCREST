@@ -10,7 +10,12 @@ import sys
 
 import numpy as np
 import pytest
-import torch
+
+try:
+    import torch
+except ModuleNotFoundError:      # JAX-only environment: collect the dcrest.jax tests alone
+    torch = None
+    collect_ignore_glob = ["test_[!j]*.py"]
 
 # default: the reference implementation as laid out in the paper's data archive
 _ARCHIVED = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)),

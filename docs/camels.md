@@ -132,7 +132,7 @@ same initial states and spin-up to reproduce the stored scores.
 ## Reproducing
 
 ```bash
-pip install -e .
+pip install -e ".[torch]"
 python scripts/fetch_camels.py                                   # full forcing, ~96 MB
 python scripts/calibrate_camels.py --tag repro --basins all --seed 0    # ~5 h on one GPU
 python scripts/select_camels.py --tags repro --basins all --out repro_sel

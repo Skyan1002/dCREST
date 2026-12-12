@@ -3,7 +3,11 @@
 CREST (Coupled Routing and Excess Storage) is the hydrologic model behind the
 EF5 operational forecasting system. This package provides its water-balance
 chain in PyTorch, so discharge is differentiable with respect to both the
-parameters and the meteorological forcing.
+parameters and the meteorological forcing. The same model in JAX, with the
+calibration drivers the dCREST paper was recomputed with, is :mod:`dcrest.jax`.
+
+The PyTorch API below is loaded on first use, so ``import dcrest`` and
+``import dcrest.jax`` work without PyTorch installed.
 
 Two things follow from that. Parameters can be calibrated by gradient descent
 over thousands of catchments at once, and — because the forcing is on the same
@@ -34,18 +38,62 @@ Lumped: one modelling unit per tensor column, no lateral coupling, response
 translated by a per-unit Gamma unit hydrograph. Cell-to-cell channel routing —
 the "coupled routing" half of the full model — is not implemented yet.
 """
-from . import calibrate as _calibrate_mod  # noqa: F401
-from . import io, kernels, metrics, params, routing
-from .calibrate import (CalibrationResult, CalibrationSchedule, calibrate,
-                        kge_loss, nse_loss)
-from .io import config_from_meta, load_parameters, save_parameters
-from .model import (CrestConfig, CrestLumped, LEGACY_CONFIG, STATE_NAMES,
-                    initial_states, simulate)
-from .params import (BOUNDS, BOUNDS_TENSION, DEFAULTS, PARAM_NAMES,
-                     gradient_activity)
-from .routing import gamma_uh, geomorphic_lag_hours
+import importlib as _importlib
+import sys as _sys
+import types as _types
 
-__version__ = "1.0.0"
+__version__ = "1.1.0"
+
+# The PyTorch API, resolved on first access (PEP 562): name -> defining submodule.
+_SUBMODULES = ("io", "kernels", "metrics", "model", "params", "routing", "jax")
+_NAMES = {
+    "CalibrationResult": "calibrate", "CalibrationSchedule": "calibrate",
+    "calibrate": "calibrate", "kge_loss": "calibrate", "nse_loss": "calibrate",
+    "config_from_meta": "io", "load_parameters": "io", "save_parameters": "io",
+    "CrestConfig": "model", "CrestLumped": "model", "LEGACY_CONFIG": "model",
+    "STATE_NAMES": "model", "initial_states": "model", "simulate": "model",
+    "BOUNDS": "params", "BOUNDS_TENSION": "params", "DEFAULTS": "params",
+    "PARAM_NAMES": "params", "gradient_activity": "params",
+    "gamma_uh": "routing", "geomorphic_lag_hours": "routing",
+}
+
+
+def _load(submodule):
+    try:
+        return _importlib.import_module(f"{__name__}.{submodule}")
+    except ModuleNotFoundError as exc:
+        if exc.name == "torch":
+            raise ModuleNotFoundError(
+                f"dcrest.{submodule} is part of the PyTorch API of dcrest and needs torch "
+                "(pip install 'dcrest[torch]'); the JAX API is dcrest.jax", name="torch") from exc
+        raise
+
+
+def __getattr__(name):
+    if name in _SUBMODULES:
+        return _load(name)
+    if name in _NAMES:
+        value = getattr(_load(_NAMES[name]), name)
+        globals()[name] = value
+        return value
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
+
+def __dir__():
+    return sorted(set(globals()) | set(__all__) | {"jax"})
+
+
+class _Package(_types.ModuleType):
+    """``dcrest.calibrate`` is the driver function, as in 1.0.0, also after the submodule of
+    the same name has been imported (the import system would rebind it to the module)."""
+
+    def __setattr__(self, name, value):
+        if name == "calibrate" and isinstance(value, _types.ModuleType):
+            value = value.calibrate
+        super().__setattr__(name, value)
+
+
+_sys.modules[__name__].__class__ = _Package
 
 
 def default_parameters(n_units: int, area_km2, *, dtype=None, device="cpu",
@@ -60,6 +108,7 @@ def default_parameters(n_units: int, area_km2, *, dtype=None, device="cpu",
     extension can never change existing behaviour by accident.
     """
     import torch as _torch
+    from .params import BOUNDS, DEFAULTS
     dtype = _torch.get_default_dtype() if dtype is None else dtype
     names = BOUNDS if bounds is None else bounds
     vals = dict(DEFAULTS)

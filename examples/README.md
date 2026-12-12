@@ -11,8 +11,9 @@ number it claims. They run on the 8-catchment CAMELS sample in `data/`
 | `03_calibrate.py` | gradient-descent calibration of 8 catchments at once | ~2 min |
 | `04_invert_the_forcing.py` | freeze the model, solve for precipitation | ~3 min |
 | `05_gradient_health.py` | find parameters that receive no gradient | 17 s |
+| `06_jax_quickstart.py` | `dcrest.jax`: released parameters, water balance, calibration, zero-gradient check (no PyTorch) | ~1 min |
 
-`_data.py` is the shared loader. It also holds the benchmark windows and the
+`_data.py` is the shared loader of examples 01–05 (PyTorch). It also holds the benchmark windows and the
 `run_window` / `scoring_mask` helpers that implement the spin-up-then-mask rule:
 start the simulation about three years early, and exclude the warm-up with a
 mask rather than by truncating the forcing.

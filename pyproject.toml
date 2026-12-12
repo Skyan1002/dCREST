@@ -4,13 +4,13 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "dcrest"
-version = "1.0.0"
-description = "dCREST: a differentiable, GPU-parallel implementation of the CREST rainfall-runoff model (PyTorch)"
+version = "1.1.0"
+description = "dCREST: a differentiable, GPU-parallel implementation of the CREST rainfall-runoff model, in PyTorch (dcrest) and in JAX (dcrest.jax)"
 readme = "README.md"
 requires-python = ">=3.9"
 license = { text = "MIT" }
 authors = [{ name = "HyDROS Lab, University of Oklahoma" }]
-keywords = ["hydrology", "rainfall-runoff", "CREST", "EF5", "differentiable", "pytorch"]
+keywords = ["hydrology", "rainfall-runoff", "CREST", "EF5", "differentiable", "pytorch", "jax"]
 classifiers = [
   "Development Status :: 4 - Beta",
   "Intended Audience :: Science/Research",
@@ -18,9 +18,11 @@ classifiers = [
   "Programming Language :: Python :: 3",
   "Topic :: Scientific/Engineering :: Hydrology",
 ]
-dependencies = ["torch>=2.0", "numpy>=1.22"]
+dependencies = ["numpy>=1.22"]
 
 [project.optional-dependencies]
+jax = ["jax>=0.4.30"]
+torch = ["torch>=2.0"]
 test = ["pytest>=7.0"]
 io = ["pandas>=1.5"]
 
