@@ -1,8 +1,10 @@
 """dcrest.jax — dCREST in JAX: the model, its calibration and its checks, without PyTorch.
 
-The same daily lumped model as the PyTorch API of this package (snow, interception, CREST soil
-column, aquifer, fast reservoir, loss, Gamma unit hydrograph; sixteen parameters per catchment),
-compiled with ``jax.jit``. Needs ``jax`` and ``numpy`` only (``pip install "dcrest[jax]"``).
+The daily lumped dCREST v1.0 model (snow, interception, CREST soil column, aquifer, fast
+reservoir, loss, Gamma unit hydrograph; sixteen parameters per catchment with degree-day snow,
+nineteen with ``CrestConfig(snow="snow17")``), compiled with ``jax.jit``. Needs ``jax`` and
+``numpy`` only (``pip install "dcrest[jax]"``). The PyTorch implementation of the same model
+(``dcrest``, ``pip install "dcrest[torch]"``) is optional.
 
 Quick start
 -----------
@@ -30,17 +32,23 @@ from . import diagnostics, io, kernels, metrics, model, params, routing, sce
 from .calibrate import AdamSchedule, CalibrationResult, calibrate, nse_loss, select_best
 from .diagnostics import water_balance, zero_gradient_flags
 from .io import config_from_meta, load_parameters, save_parameters
-from .kernels import aquifer_step, interception_step, reservoir_step, snow_step, soil_step
+from .kernels import (aquifer_step, atmospheric_pressure_mb, interception_step, reservoir_step,
+                      seasonal_melt_weight, snow17_step, snow_step, soil_step)
 from .metrics import kge, nse, summary
-from .model import STATE_NAMES, CrestConfig, initial_states, simulate
-from .params import BOUNDS, DEFAULTS, PARAM_NAMES, default_parameters, to_physical, to_raw
+from .model import (SNOW17_STATE_NAMES, STATE_NAMES, CrestConfig, day_of_year, initial_states,
+                    simulate, state_names)
+from .params import (BOUNDS, DEFAULTS, PARAM_NAMES, SNOW17_BOUNDS, default_parameters,
+                     parameter_names, resolve_bounds, to_physical, to_raw)
 from .routing import convolve_uh, gamma_uh, geomorphic_lag_hours
 from .sce import SCEResult, sce_ua
 
 __all__ = [
-    "simulate", "CrestConfig", "initial_states", "STATE_NAMES",
-    "PARAM_NAMES", "BOUNDS", "DEFAULTS", "to_raw", "to_physical", "default_parameters",
-    "snow_step", "interception_step", "soil_step", "aquifer_step", "reservoir_step",
+    "simulate", "CrestConfig", "initial_states", "STATE_NAMES", "SNOW17_STATE_NAMES",
+    "state_names", "day_of_year",
+    "PARAM_NAMES", "BOUNDS", "DEFAULTS", "SNOW17_BOUNDS", "parameter_names", "resolve_bounds",
+    "to_raw", "to_physical", "default_parameters",
+    "snow_step", "snow17_step", "seasonal_melt_weight", "atmospheric_pressure_mb",
+    "interception_step", "soil_step", "aquifer_step", "reservoir_step",
     "geomorphic_lag_hours", "gamma_uh", "convolve_uh",
     "nse", "kge", "summary",
     "nse_loss", "AdamSchedule", "CalibrationResult", "calibrate", "select_best",

@@ -21,6 +21,27 @@ the melt term, which is where its discharge-identifiable signal is;
 `kernels.snow.degree_day_step_soft` offers a sigmoid partition of width `τ` when
 `tsnow` must be inferred from snow observations instead.
 
+## 1b. Snow-17 (JAX, `CrestConfig(snow="snow17")`)
+
+Snow-17 (Anderson, 2006) as coded in EF5's `Snow17Model.cpp`, per step of `Δt` hours
+(`sh = Δt/6`), with calibrated `scf`, `mfmax`, `mfmin`, `uadj`, `pxtemp` and fixed
+`nmf = 0.15`, `tipm = 0.1`, `mbase = 0`, `plwhc = 0.04`:
+
+    f         = sigmoid((pxtemp − T_air) / 0.5)          snow fraction (smooth split)
+    snowfall  = scf · f · P,   rain = (1 − f) · P,   WI ← WI + snowfall
+    sv        = 0.5 sin(2π (doy − 81) / 366) + 0.5         seasonal weight (Anderson)
+    mf        = sh · (mfmin + sv (mfmax − mfmin))
+    melt      = rain-on-snow energy balance (uadj, atmospheric pressure from elevation)
+                if rain > 0.25 mm/h, else mf · (T_air − mbase)⁺ + 0.0125 · rain · T_rain
+    heat deficit, antecedent temperature index and liquid water as in EF5; a ripening
+    pack keeps plwhc · (WI + deficit) of liquid water, so that the step conserves water
+
+`L` is the water leaving the pack. The snowfall correction `(scf − 1) · f · P` adds
+to the input of the water balance (`snow_correction` in the fluxes of `simulate`).
+Departures from the EF5 code: the smooth rain/snow split (so that `pxtemp` receives a
+gradient), Anderson's seasonal term (EF5 evaluates `sin((doy − 81·2π)/366)`), and the
+water-conserving ripening step.
+
 ## 2. Interception
 
 Capacity `C = ft · wm`. The store fills before the soil sees water and is

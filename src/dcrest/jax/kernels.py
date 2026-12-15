@@ -6,11 +6,11 @@ units never interact. Equation numbers refer to ``docs/model.md``.
 
 Clamps are written with ``jnp.where`` so that their subgradient at the bound is the one of
 ``torch.clamp`` (the bound belongs to the pass-through side); ``jnp.minimum``/``jnp.maximum``
-split ties evenly, as their torch counterparts do. The arithmetic and its order are those of
-the code the dCREST paper was recomputed with, which this module reproduces bit for bit
-(``docs/jax_equivalence_report.md``); after touching an expression rerun
-``scripts/jax_equivalence.py``.
+split ties evenly, as their torch counterparts do. The arithmetic and its order follow the
+PyTorch implementation of the package, with which the tests compare discharge in double
+precision.
 """
+import jax
 import jax.numpy as jnp
 
 
@@ -42,6 +42,95 @@ def snow_step(swe, precip, tair, tsnow, ddf, dt_hours=24.0):
     melt = jnp.minimum(swe + snowfall, ddf * kd * clamp_min(tair - tsnow, 0.0))
     swe = swe + snowfall - melt
     return rain + melt, swe
+
+
+#: Fixed Snow-17 constants (Anderson, 2006; as in EF5's ``Snow17Model.cpp``): negative melt factor
+#: [mm degC-1 per 6 h], weight of the antecedent temperature index per 6 h, melt base temperature
+#: [degC], liquid-water holding capacity of the pack [-]; and the half-width [degC] of the smooth
+#: rain/snow transition around ``pxtemp``.
+SNOW17_NMF, SNOW17_TIPM, SNOW17_MBASE, SNOW17_PLWHC, SNOW17_TAU = 0.15, 0.1, 0.0, 0.04, 0.5
+
+
+def seasonal_melt_weight(doy):
+    """Seasonal weight of the Snow-17 melt factor, ``0.5 sin(2 pi (doy - 81) / 366) + 0.5``.
+
+    ``doy`` is the day of the year (1-366). The weight is 1 near the June solstice, when the melt
+    factor is ``mfmax``, and 0 near the December solstice (``mfmin``). Anderson's (2006) form;
+    EF5 evaluates ``sin((doy - 81 * 2 pi) / 366)``, which has no seasonal cycle.
+    """
+    return 0.5 * jnp.sin(2.0 * jnp.pi * (jnp.asarray(doy) - 81.0) / 366.0) + 0.5
+
+
+def atmospheric_pressure_mb(elev_m):
+    """Mean atmospheric pressure [mb] at elevation ``elev_m`` [m] (Anderson, 2006)."""
+    e = clamp_min(jnp.asarray(elev_m), 0.0) / 100.0
+    return 33.86 * (29.9 - 0.335 * e + 0.00022 * e ** 2.4)
+
+
+def snow17_step(wi, wq, ati, deficit, precip, tair, sv, patm, scf, mfmax, mfmin, uadj, pxtemp,
+                dt_hours=24.0):
+    """Snow-17 (Anderson, 2006) as coded in EF5's ``Snow17Model.cpp`` (model.md, Sect. 1b).
+
+    States: ice water equivalent ``wi`` and liquid water ``wq`` of the pack [mm], antecedent
+    temperature index ``ati`` [degC] and heat deficit ``deficit`` [mm]. Snowfall is the fraction
+    ``sigmoid((pxtemp - tair) / 0.5)`` of precipitation, multiplied by the gauge-catch correction
+    ``scf``; melt follows the rain-on-snow energy balance on days with more than 0.25 mm per hour
+    of rain and the seasonal melt factor between ``mfmin`` and ``mfmax`` otherwise (``sv`` from
+    :func:`seasonal_melt_weight`, ``patm`` from :func:`atmospheric_pressure_mb`). Departing from
+    the EF5 code, the rain/snow split is smooth so that ``pxtemp`` receives a gradient, the
+    seasonal term has Anderson's form, and a ripening pack keeps ``plwhc * deficit`` of liquid
+    water as well as its capacity before refreezing, so that the step conserves water.
+
+    Returns ``(outflow, wi, wq, ati, deficit, correction)``: the water leaving the pack (rain and
+    melt), the new states, and ``correction = precip * snow fraction * (scf - 1)``, the water
+    added by ``scf`` (needed to close the balance).
+    """
+    zero = jnp.zeros_like(tair)
+    sh = dt_hours / 6.0
+    tipm_dt = 1.0 - (1.0 - SNOW17_TIPM) ** sh
+    mf = sh * (sv * (mfmax - mfmin) + mfmin)
+    f_snow = jax.nn.sigmoid((pxtemp - tair) / SNOW17_TAU)
+    snowfall = precip * f_snow * scf
+    rain = (1.0 - f_snow) * precip
+    correction = precip * f_snow * (scf - 1.0)
+    wi = wi + snowfall
+    cold = tair < 0.0
+    t_snow = jnp.where(cold, tair, zero)
+    dhd_snow = jnp.where(cold, -(t_snow * snowfall) / (80.0 / 0.5), zero)
+    t_rain = jnp.where(cold, jnp.ones_like(tair), tair)
+    ati = jnp.where(snowfall > 1.5 * dt_hours, t_snow, ati + tipm_dt * (tair - ati))
+    ati = clamp_max(ati, 0.0)
+    dhd_t = SNOW17_NMF * sh * (mf / mfmax) * (ati - t_snow)
+    e_sat = 2.7489e8 * jnp.exp(-4278.63 / (tair + 242.792))
+    ros = rain > 0.25 * dt_hours
+    m1 = clamp_min(6.12e-10 * dt_hours * ((tair + 273.0) ** 4 - 273.0 ** 4), 0.0)
+    m2 = clamp_min(0.0125 * rain * t_rain, 0.0)
+    m3 = clamp_min(8.5 * uadj * sh * ((0.9 * e_sat - 6.11) + 0.00057 * patm * tair), 0.0)
+    melt_ros = jnp.where(ros, m1 + m2 + m3, zero)
+    melt_dry = jnp.where((~ros) & (tair > SNOW17_MBASE),
+                         mf * (tair - SNOW17_MBASE) + 0.0125 * rain * t_rain, zero)
+    melt = clamp_min(melt_ros + melt_dry, 0.0)
+    partial = melt < wi
+    melt = jnp.where(partial, melt, wi + wq)
+    wi = jnp.where(partial, wi - melt, zero)
+    qw = melt + rain
+    wqx = SNOW17_PLWHC * wi
+    deficit = clamp_min(deficit + dhd_snow + dhd_t, 0.0)
+    deficit = jnp.minimum(deficit, 0.33 * wi)
+    ripe = (qw + wq) > (deficit * (1.0 + SNOW17_PLWHC) + wqx)
+    melting = qw >= deficit
+    excess = qw + wq - wqx - deficit * (1.0 + SNOW17_PLWHC)
+    wq_pack = jnp.where(ripe, wqx + SNOW17_PLWHC * deficit,
+                        jnp.where(melting, wq + qw - deficit, wq))
+    wi_pack = jnp.where(ripe | melting, wi + deficit, wi + qw)
+    deficit_pack = jnp.where(ripe | melting, zero, deficit - qw)
+    has_snow = wi > 0.0
+    outflow = jnp.where(has_snow, jnp.where(ripe, excess, zero), qw)
+    wq = jnp.where(has_snow, wq_pack, zero)
+    wi = jnp.where(has_snow, wi_pack, wi)
+    deficit = jnp.where(has_snow, deficit_pack, deficit)
+    ati = jnp.where(deficit == 0.0, zero, ati)
+    return outflow, wi, wq, ati, deficit, correction
 
 
 def interception_step(canopy, liquid, pet, ke, capacity):
@@ -145,5 +234,7 @@ def reservoir_step(storage, inflow, qc, dt_hours=24.0):
     return release, storage - release
 
 
-__all__ = ["snow_step", "interception_step", "soil_step", "aquifer_step", "reservoir_step",
+__all__ = ["snow_step", "snow17_step", "seasonal_melt_weight", "atmospheric_pressure_mb",
+           "SNOW17_NMF", "SNOW17_TIPM", "SNOW17_MBASE", "SNOW17_PLWHC", "SNOW17_TAU",
+           "interception_step", "soil_step", "aquifer_step", "reservoir_step",
            "clamp_min", "clamp_max", "safe_pow"]

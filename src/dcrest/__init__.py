@@ -42,7 +42,7 @@ import importlib as _importlib
 import sys as _sys
 import types as _types
 
-__version__ = "1.1.0"
+__version__ = "1.0.0"
 
 # The PyTorch API, resolved on first access (PEP 562): name -> defining submodule.
 _SUBMODULES = ("io", "kernels", "metrics", "model", "params", "routing", "jax")

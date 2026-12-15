@@ -108,3 +108,25 @@ def test_discharge_agrees_with_the_pytorch_model():
     q_torch = dcrest.simulate(t(P), t(TA), t(PET), {k: t(v) for k, v in params.items()}, cfg_t)
     q_jax = dj.simulate(P, TA, PET, params)
     np.testing.assert_allclose(np.asarray(q_jax), q_torch.numpy(), rtol=1e-9, atol=1e-11)
+
+
+def test_segmented_remat_gives_the_same_gradient():
+    """remat=k (states every k steps) matches per-step remat, also when k does not divide T."""
+    import numpy as np
+    import jax
+    import jax.numpy as jnp
+    import dcrest.jax as dj
+    rng = np.random.default_rng(3)
+    T, N = 101, 4
+    P = rng.gamma(0.4, 8.0, (T, N)); TA = rng.normal(5, 8, (T, N)); E = np.full((T, N), 2.0)
+    base = dj.default_parameters(N, [100.0, 500.0, 900.0, 2000.0])
+
+    def total(wm, remat):
+        q = dj.simulate(P, TA, E, {**base, "wm": wm}, remat=remat)
+        return jnp.sum(q ** 2)
+
+    wm = jnp.full((N,), 180.0)
+    g1 = jax.grad(total)(wm, True)
+    for k in (10, 25, 101):
+        gk = jax.grad(total)(wm, k)
+        assert np.allclose(np.asarray(gk), np.asarray(g1), rtol=1e-10, atol=0)

@@ -7,28 +7,24 @@ will verify claims by running things.
 
 ## What this is
 
-`dcrest` is the CREST rainfall–runoff model — the hydrologic core of the EF5
-operational forecasting system — reimplemented so that discharge is
-differentiable with respect to **both** the parameters and the meteorological
-forcing. Two implementations of the same equations live here:
+`dcrest` (dCREST v1.0) is the CREST rainfall–runoff model — the hydrologic core
+of the EF5 operational forecasting system — reimplemented so that discharge is
+differentiable with respect to the parameters and the meteorological forcing.
 
-- `dcrest.jax` (release 1.1.0, the default): the whole time loop, its gradient
-  and the optimiser update compile into one XLA program. The paper's results and
-  the `v1.1` parameter sets come from this code. Docs: `docs/jax.md`.
-- `dcrest` (PyTorch, release 1.0.0): unchanged API, optional dependency. The
-  rules, examples 01–05 and most of this file describe it.
+- `dcrest.jax` is the implementation: the whole time loop, its gradient and the
+  optimiser update compile into one XLA program. The paper's results and the
+  released parameter sets come from this code. Docs: `docs/jax.md`.
+- `dcrest` (top level) is an optional PyTorch implementation of the same model
+  (degree-day snow only). Examples 01–05 and the five rules below describe it;
+  the JAX API follows the same conventions.
 
 Do not let the two diverge: a change to the physics goes into both, and
 `tests/test_jax_*.py` compares them where both libraries are installed.
 
-Two consequences, and they are the reason the package exists:
-
-1. Parameters can be fitted by gradient descent over thousands of catchments at
-   once, instead of one catchment at a time by a derivative-free search.
-2. The forcing sits on the same footing as the parameters, so the model can be
-   **inverted**: frozen, and solved for the input that reproduces an observed
-   hydrograph. That is what makes it usable as a decoder in forcing-inversion
-   and data-assimilation problems.
+What this buys: parameters are fitted by gradient descent over thousands of
+catchments at once, in minutes; the objective, forcing or a component can be
+changed without new sensitivity code; and the model can be coupled with neural
+networks or inverted for its forcing.
 
 The repository also ships **dCREST-CAMELS**: parameter sets for 665 CAMELS-US
 catchments, calibrated and scored under the community benchmark protocol, in
@@ -38,16 +34,16 @@ catchments, calibrated and scored under the community benchmark protocol, in
 
 ```bash
 pip install -e ".[jax,test]"                 # JAX
-pytest -q tests/test_jax_*.py                # 12 tests, ~1 min on a CPU
+pytest -q tests/test_jax_*.py                # ~20 tests, ~2 min on a CPU
 python examples/06_jax_quickstart.py
 
-pip install -e ".[torch,test]"               # PyTorch (plain ".[test]" no longer installs torch)
+pip install -e ".[torch,test]"               # the optional PyTorch implementation
 python scripts/selfcheck.py     # 8 checks, ~20 s, non-zero exit if anything is broken
 ```
 
 `selfcheck.py` is the fastest way to know a PyTorch checkout works. It runs the model, checks
-that gradients reach the forcing and every parameter, loads the four release 1.0.0
-parameter sets, and reproduces the published test NSE from the bundled sample.
+that gradients reach the forcing and every parameter, loads the released parameter sets,
+and reproduces the published test NSE from the bundled sample.
 Then:
 
 ```bash
@@ -69,6 +65,10 @@ have what you need.
 | `06_jax_quickstart.py` | the JAX API: simulate, released sets, calibrate, zero-gradient flags | ~1 min |
 
 ## The five rules
+
+Written for the PyTorch API; the JAX API has the same conventions and the same
+names (`dj.load_parameters`, `dj.config_from_meta`, `dj.zero_gradient_flags`,
+`dj.nse_loss`, `dj.kge`).
 
 **1. Forcing is `(T, N)`, parameters are `(N,)`, discharge is `(T, N)`.**
 `N` is the number of modelling units (catchments). Units never interact, so the
@@ -123,7 +123,7 @@ src/dcrest/
   io.py          parameter sets: save/load with provenance
   kernels/       snow, canopy, soil (VIC curve + aquifer), reservoir
   routing/       Gamma unit hydrograph
-camels/          released parameter sets (npz + csv), calibration seeds, metrics
+camels/          released parameter sets (npz + csv) and the six runs behind each (members/)
 examples/        numbered, runnable, self-checking
   data/          8-basin CAMELS sample so examples work offline
 scripts/
@@ -133,7 +133,7 @@ scripts/
   calibrate_camels.py  full 665-catchment calibration driver
   select_camels.py     best-of-N selection and the SAC-SMA paired comparison
   fetch_camels.py      obtain the full 665-catchment forcing (not in git: 96 MB)
-tests/           53 tests: physics, gradients, execution, regression
+tests/           physics, gradients, execution, regression; test_jax_* for dcrest.jax
 docs/
   model.md       the process chain, equation by equation
   parameters.md  all 16 parameters: meaning, units, ranges, what they trade off
@@ -144,44 +144,38 @@ docs/
 
 | file | basins | forcing | params | median test NSE |
 |---|---|---|---|---|
-| `dCREST_CAMELS_v1.1_daymet665` | 665 | Daymet | 16 | 0.661 |
-| `dCREST_CAMELS_v1.1_maurer528` | 528 | Maurer | 16 | 0.661 |
 | `dCREST_CAMELS_v1.0_daymet665` | 665 | Daymet | 16 | 0.662 |
-| `dCREST_CAMELS_v1.0_maurer528` | 528 | Maurer | 16 | 0.659 |
-| `dCREST_CAMELS_v1.0t_tension665` | 665 | Daymet | 17 | 0.669 |
-| `dCREST_CAMELS_v2A_inversion_decoder` | 665 | Daymet | 16 | — (different protocol) |
+| `dCREST_CAMELS_v1.0_maurer528` | 528 | Maurer | 16 | 0.663 |
 
-**v1.1 is the default choice** (calibrated with `dcrest.jax`, the sets of the
-paper; six runs each in `camels/members_v1.1/`). v1.0 holds the release 1.0.0
-sets of the same model. Test window is 1989-10-01..1999-09-30, which the
-calibration never touched.
-
-**v2A is a trap in two ways.** It was calibrated 1983–2000 for a study needing a
-frozen model over 2003–2014, so its calibration period *contains* the benchmark
-test window — never score it there. And it predates the provenance format: its
-metadata holds only `ids`, `bounds` and `uh_kmin_h`, so it has no stored metrics
-and `config_from_meta` fills `dt_hours` and `uh_nstep` from defaults. A loop over
-all sets that reads `meta["metric_test_nse"]` raises `KeyError` on v2A.
+Calibrated with `dcrest.jax.calibrate` (degree-day snow); the six runs behind
+each set are in `camels/members/`. Test window is 1989-10-01..1999-09-30, which
+the calibration never touched. The Snow-17 calibrations of the paper are in the
+Zenodo archive (https://doi.org/10.5281/zenodo.25227985), not here.
 
 ## Things that will bite you
 
-- **Contended GPU (PyTorch).** The model is a long recursion over short steps, so it is
-  kernel-launch bound, not compute bound: expect under 10% utilisation. Set
-  `compile_step=True` for an ~8× speed-up on long runs, and run several jobs
-  concurrently rather than trying to make one job saturate the card.
-- **Memory in long back-propagation.** Every step of the recursion stores its
-  intermediates. Set `checkpoint_every=96` for multi-decade daily runs;
-  gradients are bit-identical, cost is one extra forward pass.
+- **Snow-17 needs two extra inputs.** `CrestConfig(snow="snow17")` changes the
+  parameter set (19 instead of 16: `tsnow`, `ddf` out; `scf`, `mfmax`, `mfmin`,
+  `uadj`, `pxtemp` in) and needs `doy=` (day of the year of every step) and
+  `elev_m` (in the parameter dict). `parameter_names(config)` gives the order.
+- **PyTorch is slow for calibration.** Its daily step is called from Python, so
+  it is kernel-launch bound: expect under 10% GPU utilisation. Use `dcrest.jax`
+  for calibration; in PyTorch set `compile_step=True` and run jobs concurrently.
+- **Memory in long back-propagation.** JAX: `remat=True` recomputes every step
+  (default in `calibrate`), `remat=96` stores the states every 96 steps for very
+  large batches. PyTorch: `checkpoint_every=96`. Gradients are unchanged.
 - **`sanitize=True` (default) hides pathological units** by replacing non-finite
   intermediates. That is deliberate — one bad unit would otherwise poison the
   whole batch's gradient — but set it `False` when you are debugging physics.
 - **float32 vs float64.** The compiled and eager paths agree to ~1e-14 in
   float64 but differ by a few times 1e-6 in float32 after several hundred
   recursive steps, because fusion reassociates additions. Both are correct.
-- **JAX GPU runs are not bitwise repeatable across processes.** XLA autotuning
-  can pick different kernels, so the same seed gives slightly different
-  calibrations in a new process. Set `XLA_FLAGS=--xla_gpu_autotune_level=0` when
-  two runs must match; compare medians, not individual catchments.
+- **Repeatable JAX GPU runs need XLA autotuning off.** With autotuning on, XLA
+  can pick different kernels in a new process, so the same seed gives slightly
+  different calibrations. `XLA_FLAGS="$XLA_FLAGS --xla_gpu_autotune_level=0"`
+  makes a rerun reproduce the earlier one bit for bit at the same speed; all
+  runs of the paper used it. Append to `XLA_FLAGS`, do not overwrite it (it may
+  carry the CUDA path).
 - **NaN in observations is normal.** USGS discharge has gaps. Always pass a
   mask; the metrics take one.
 

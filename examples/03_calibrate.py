@@ -78,7 +78,7 @@ with torch.no_grad():
     nse_te = dcrest.metrics.nse(model(data["P"][te], data["T"][te], data["E"][te]),
                                 obs[te], mask=m_te)
 print(f"\nmedian NSE on the held-out test window: {nse_te.median():.3f}")
-print("released v1.0, full protocol, same catchments: 0.790")
+print("released v1.0, full protocol, same catchments: 0.784")
 
 # Every parameter should receive gradient. A value near 1.0 means that
 # parameter is inert: the optimiser wastes a search dimension on it, and no

@@ -111,7 +111,7 @@ def _released():
     return err < 5e-3, f"median NSE {nse.median():.3f}, max error vs stored {err:.1e}"
 
 
-@check("all six parameter sets load")
+@check("both parameter sets load")
 def _sets():
     import dcrest
     names = []
@@ -119,7 +119,7 @@ def _sets():
         if f.endswith(".npz"):
             p, m = dcrest.load_parameters(os.path.join(ROOT, "camels", f))
             names.append(f"{f.split('_v')[-1][:12]}:{len(m['ids'])}")
-    return len(names) == 6, ", ".join(names)
+    return len(names) == 2, ", ".join(names)
 
 
 @check("parameter docs match the code")

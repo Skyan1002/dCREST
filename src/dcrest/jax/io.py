@@ -1,16 +1,17 @@
 """Reading and writing parameter sets (NumPy only; the ``.npz`` layout of dcrest 1.0.0).
 
 A file holds one float32 array per parameter and ``area_km2`` (each ``(N,)``), ``ids``, ``pkeys``
-(parameter order), ``bounds`` ``(16, 2)``, ``format_version``, the run configuration ``dt_hours``,
-``uh_nstep``, ``uh_kmin_h``, and optional ``metric_*`` and ``prov_*`` entries. Files written here
-load with ``dcrest.load_parameters`` of the PyTorch API and the other way round.
+(parameter order), ``bounds`` ``(P, 2)``, ``format_version``, the run configuration ``dt_hours``,
+``uh_nstep``, ``uh_kmin_h`` and ``snow``, and optional ``metric_*`` and ``prov_*`` entries; a
+Snow-17 set also holds ``elev_m``. Degree-day files written here load with
+``dcrest.load_parameters`` of the PyTorch API and the other way round.
 """
 import os
 
 import numpy as np
 
 from .model import CrestConfig
-from .params import BOUNDS, PARAM_NAMES
+from .params import PARAM_NAMES, resolve_bounds
 
 FORMAT_VERSION = 1
 
@@ -19,18 +20,18 @@ def save_parameters(path, params, ids, *, config=None, bounds=None, metrics=None
                     provenance=None):
     """Write a parameter set with the metadata needed to simulate it again.
 
-    ``params`` is a dict of ``(N,)`` arrays including ``area_km2``; ``ids`` names the units. The
-    bounds written are ``bounds``, else ``config.bounds``, else :data:`dcrest.jax.BOUNDS`.
-    ``metrics`` (name -> per-unit array) and ``provenance`` (name -> text) are stored as
-    ``metric_<name>`` and ``prov_<name>``. Returns ``path``.
+    ``params`` is a dict of ``(N,)`` arrays including ``area_km2`` (and ``elev_m`` for Snow-17);
+    ``ids`` names the units. The bounds written are ``bounds``, else those of ``config``
+    (:func:`dcrest.jax.resolve_bounds`). ``metrics`` (name -> per-unit array) and ``provenance``
+    (name -> text) are stored as ``metric_<name>`` and ``prov_<name>``. Returns ``path``.
     """
-    b = bounds if bounds is not None else getattr(config, "bounds", None)
-    b = dict(BOUNDS if b is None else b)
-    missing = [k for k in tuple(b) + ("area_km2",) if k not in params]
+    b = dict(bounds) if bounds is not None else resolve_bounds(config)
+    snow17 = config is not None and config.snow == "snow17"
+    extra = ("area_km2", "elev_m") if snow17 else ("area_km2",)
+    missing = [k for k in tuple(b) + extra if k not in params]
     if missing:
         raise KeyError(f"parameters missing from the set being saved: {missing}")
-    arrays = {k: np.asarray(params[k], np.float32) for k in b}
-    arrays["area_km2"] = np.asarray(params["area_km2"], np.float32)
+    arrays = {k: np.asarray(params[k], np.float32) for k in tuple(b) + extra}
     if len(ids) != len(arrays["area_km2"]):
         raise ValueError(f"{len(ids)} ids for {len(arrays['area_km2'])} units")
     meta = {"ids": np.asarray([str(i) for i in ids]), "pkeys": np.asarray(list(b)),
@@ -40,6 +41,7 @@ def save_parameters(path, params, ids, *, config=None, bounds=None, metrics=None
         meta["dt_hours"] = np.asarray(float(config.dt_hours))
         meta["uh_nstep"] = np.asarray(int(config.uh_nstep))
         meta["uh_kmin_h"] = np.asarray(float(config.uh_kmin_h))
+        meta["snow"] = np.asarray(str(config.snow))
     for k, v in (metrics or {}).items():
         meta[f"metric_{k}"] = np.asarray(v)
     for k, v in (provenance or {}).items():
@@ -52,10 +54,11 @@ def save_parameters(path, params, ids, *, config=None, bounds=None, metrics=None
 def load_parameters(path, subset=None):
     """Load a parameter set. Returns ``(params, meta)``.
 
-    ``params`` is a dict of float32 NumPy arrays ``(N,)``: the parameters and ``area_km2``.
-    ``meta`` holds ``ids``, ``bounds``, ``dt_hours``, ``uh_nstep``, ``uh_kmin_h`` and every
-    ``metric_*`` / ``prov_*`` entry of the file. ``subset`` selects and orders units by id.
-    Simulate with ``config_from_meta(meta)``, not with a bare ``CrestConfig()``.
+    ``params`` is a dict of float32 NumPy arrays ``(N,)``: the parameters, ``area_km2`` and, in
+    a Snow-17 set, ``elev_m``. ``meta`` holds ``ids``, ``bounds``, ``dt_hours``, ``uh_nstep``,
+    ``uh_kmin_h``, ``snow`` and every ``metric_*`` / ``prov_*`` entry of the file. ``subset``
+    selects and orders units by id. Simulate with ``config_from_meta(meta)``, not with a bare
+    ``CrestConfig()``.
     """
     z = np.load(path, allow_pickle=True)
     keys = [str(k) for k in z["pkeys"]] if "pkeys" in z.files else list(PARAM_NAMES)
@@ -69,7 +72,10 @@ def load_parameters(path, subset=None):
         idx = np.asarray([pos[str(b)] for b in subset], int)
         ids = ids[idx]
     params = {k: np.asarray(z[k], np.float32)[idx] for k in keys + ["area_km2"]}
-    meta = {"ids": ids, "path": path}
+    if "elev_m" in z.files:
+        params["elev_m"] = np.asarray(z["elev_m"], np.float32)[idx]
+    meta = {"ids": ids, "path": path,
+            "snow": str(np.asarray(z["snow"])) if "snow" in z.files else "degree_day"}
     if "bounds" in z.files:
         meta["bounds"] = {k: tuple(map(float, r)) for k, r in zip(keys, np.asarray(z["bounds"]))}
     for k in ("dt_hours", "uh_nstep", "uh_kmin_h", "format_version"):
@@ -99,6 +105,7 @@ def config_from_meta(meta, **overrides):
                            else float(meta["uh_kmin_h"]))
     if meta.get("bounds"):
         kw["bounds"] = meta["bounds"]
+    kw["snow"] = meta.get("snow", "degree_day")
     kw.update(overrides)
     return CrestConfig(**kw)
 
