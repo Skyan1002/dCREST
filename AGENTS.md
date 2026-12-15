@@ -150,7 +150,7 @@ docs/
 Calibrated with `dcrest.jax.calibrate` (degree-day snow); the six runs behind
 each set are in `camels/members/`. Test window is 1989-10-01..1999-09-30, which
 the calibration never touched. The Snow-17 calibrations of the paper are in the
-Zenodo archive (https://doi.org/10.5281/zenodo.25227985), not here.
+Zenodo archive (https://doi.org/10.5281/zenodo.25258166), not here.
 
 ## Things that will bite you
 

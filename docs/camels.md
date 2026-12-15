@@ -67,7 +67,7 @@ a median NSE of 0.673 (+0.004 against HBV).
 
 The calibration, selection and scoring scripts, the forcing archive and every
 result file of the paper are in the Zenodo archive
-(https://doi.org/10.5281/zenodo.25227985). With the forcing in place, one set
+(https://doi.org/10.5281/zenodo.25258166). With the forcing in place, one set
 takes about four minutes on an RTX 4500 Ada:
 
 ```bash

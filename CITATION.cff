@@ -52,7 +52,7 @@ repository-code: "https://github.com/Skyan1002/dCREST"
 version: "1.0.0"
 identifiers:
   - type: doi
-    value: "10.5281/zenodo.25227985"
+    value: "10.5281/zenodo.25258166"
     description: "Zenodo archive of dCREST v1.0 with the parameter sets, calibration records and analysis scripts"
 date-released: "2026-12-15"
 keywords:

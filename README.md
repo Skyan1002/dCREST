@@ -278,13 +278,9 @@ AGENTS.md         orientation for coding agents
 
 ## Citation
 
-Model, benchmark and parameter sets: Yan, S., Li, Z., Gourley, J.J., Chen, M.,
-Zhu, S., Tang, G., Yong, B., Qian, W., Wen, Y., Saharia, M., Yang, T., Du, S.,
-Hong, Y.,
-*dCREST v1.0: A differentiable lumped CREST model for rapid calibration and
-large-sample hydrological modelling* (manuscript submitted to Environmental
-Modelling & Software). Code, parameter sets and calibration archive:
-https://doi.org/10.5281/zenodo.25227985. Model lineage: Wang et al. (2011), CREST;
+Cite the release with the metadata in `CITATION.cff` (GitHub's "Cite this
+repository") and the Zenodo archive of code, parameter sets and calibration runs,
+https://doi.org/10.5281/zenodo.25258166. Model lineage: Wang et al. (2011), CREST;
 Chen et al. (2023), the CRESTv3.0 groundwater bucket; EF5 (Flamig et al., 2020;
 HyDROS Lab / NOAA National Weather Service).
 
