@@ -13,26 +13,36 @@ authors:
     orcid: "https://orcid.org/0000-0003-4760-842X"
   - family-names: Gourley
     given-names: Jonathan J.
+    affiliation: "NOAA/OAR National Severe Storms Laboratory"
   - family-names: Chen
     given-names: Mengye
     affiliation: "University of Oklahoma"
     orcid: "https://orcid.org/0000-0003-2135-1670"
   - family-names: Zhu
     given-names: Siyu
-    affiliation: "University of Oklahoma"
+    affiliation: "Lamont-Doherty Earth Observatory, Columbia University"
     orcid: "https://orcid.org/0000-0003-0273-1336"
   - family-names: Tang
     given-names: Guoqiang
+    affiliation: "Wuhan University"
   - family-names: Yong
     given-names: Bin
-  - family-names: Mei
-    given-names: Jun
+    affiliation: "Hohai University"
+  - family-names: Qian
+    given-names: Weikang
+    affiliation: "University of Florida"
+  - family-names: Wen
+    given-names: Yixin
+    affiliation: "Stony Brook University"
   - family-names: Saharia
     given-names: Manabendra
+    affiliation: "Indian Institute of Technology Delhi"
   - family-names: Yang
     given-names: Tiantian
+    affiliation: "University of Michigan"
   - family-names: Du
     given-names: Shuai
+    affiliation: "University of Michigan"
   - family-names: Hong
     given-names: Yang
     affiliation: "University of Oklahoma"

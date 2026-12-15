@@ -279,7 +279,8 @@ AGENTS.md         orientation for coding agents
 ## Citation
 
 Model, benchmark and parameter sets: Yan, S., Li, Z., Gourley, J.J., Chen, M.,
-Zhu, S., Tang, G., Yong, B., Mei, J., Saharia, M., Yang, T., Du, S., Hong, Y.,
+Zhu, S., Tang, G., Yong, B., Qian, W., Wen, Y., Saharia, M., Yang, T., Du, S.,
+Hong, Y.,
 *dCREST v1.0: A differentiable lumped CREST model for rapid calibration and
 large-sample hydrological modelling* (manuscript submitted to Environmental
 Modelling & Software). Code, parameter sets and calibration archive:
