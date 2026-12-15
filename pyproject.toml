@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "dcrest"
 version = "1.0.0"
-description = "dCREST: a differentiable, GPU-parallel implementation of the CREST rainfall-runoff model, in PyTorch (dcrest) and in JAX (dcrest.jax)"
+description = "dCREST v1.0: a differentiable, GPU-parallel implementation of the CREST rainfall-runoff model in JAX (dcrest.jax), with an optional PyTorch implementation (dcrest)"
 readme = "README.md"
 requires-python = ">=3.9"
 license = { text = "MIT" }

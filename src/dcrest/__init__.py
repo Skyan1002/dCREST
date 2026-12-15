@@ -1,20 +1,35 @@
-"""dcrest — a differentiable, GPU-parallel implementation of CREST.
+"""dcrest — dCREST v1.0, a differentiable implementation of CREST.
 
 CREST (Coupled Routing and Excess Storage) is the hydrologic model behind the
-EF5 operational forecasting system. This package provides its water-balance
-chain in PyTorch, so discharge is differentiable with respect to both the
-parameters and the meteorological forcing. The same model in JAX, with the
-calibration drivers the dCREST paper was recomputed with, is :mod:`dcrest.jax`.
+EF5 operational forecasting system. dCREST v1.0 is written in JAX
+(:mod:`dcrest.jax`): the simulation of all catchments, its derivative and the
+optimiser update are compiled into one program, so gradient-based calibration
+of hundreds of catchments takes minutes on one GPU. The same model in PyTorch
+is kept as an optional implementation; it is the API of this top-level module,
+loaded on first use, so ``import dcrest`` and ``import dcrest.jax`` work
+without PyTorch installed.
 
-The PyTorch API below is loaded on first use, so ``import dcrest`` and
-``import dcrest.jax`` work without PyTorch installed.
+Discharge is differentiable with respect to both the parameters and the
+meteorological forcing, so parameters can be calibrated by gradient descent
+over thousands of catchments at once, and the model can be *inverted*: held
+fixed while the input is solved for.
 
-Two things follow from that. Parameters can be calibrated by gradient descent
-over thousands of catchments at once, and — because the forcing is on the same
-footing — the model can be *inverted*: held fixed while the input is solved for.
+Quick start (JAX)
+-----------------
+>>> import jax.numpy as jnp, dcrest.jax as dj
+>>> params = dj.default_parameters(3, [120., 800., 4300.])
+>>> P = jnp.full((365, 3), 5.0)          # mm/day
+>>> T = jnp.full((365, 3), 10.0)         # degC
+>>> E = jnp.full((365, 3), 3.0)          # mm/day
+>>> dj.simulate(P, T, E, params).shape
+(365, 3)
 
-Quick start
------------
+``dj.calibrate`` runs the batched Adam calibration and ``dj.sce_ua`` the
+batched SCE-UA search; ``dj.load_parameters`` with ``dj.config_from_meta``
+loads the released CAMELS-US parameter sets (see ``docs/jax.md``).
+
+Optional PyTorch API
+--------------------
 >>> import torch, dcrest
 >>> params = dcrest.default_parameters(n_units=3, area_km2=[120., 800., 4300.])
 >>> P = torch.rand(365, 3) * 10          # mm/day
@@ -24,8 +39,8 @@ Quick start
 >>> Q.shape
 torch.Size([365, 3])
 
-Calibration
------------
+PyTorch calibration
+-------------------
 >>> model = dcrest.CrestLumped(n_units=3, area_km2=[120., 800., 4300.])
 >>> opt = torch.optim.Adam(model.parameters(), lr=0.05)
 >>> loss = (1 - dcrest.metrics.kge(model(P, T, E), obs)).mean()  # doctest: +SKIP
@@ -34,7 +49,7 @@ Calibration
 
 Scope
 -----
-Lumped: one modelling unit per tensor column, no lateral coupling, response
+Lumped: one modelling unit per array column, no lateral coupling, response
 translated by a per-unit Gamma unit hydrograph. Cell-to-cell channel routing —
 the "coupled routing" half of the full model — is not implemented yet.
 """
