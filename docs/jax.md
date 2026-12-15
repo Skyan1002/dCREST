@@ -39,7 +39,7 @@ backward pass instead of stored).
 ## Released parameters
 
 ```python
-params, meta = dj.load_parameters("camels/dCREST_CAMELS_v1.0_daymet665.npz")
+params, meta = dj.load_parameters("camels/dCREST_CAMELS_v1.1_daymet665.npz")
 cfg = dj.config_from_meta(meta)                          # not a bare CrestConfig()
 Q = dj.simulate(P, T, E, params, cfg)                    # forcing (T, 665) of the same catchments
 skill = dj.summary(Q, obs, mask)                         # nse, kge, r, alpha, beta, n per unit
@@ -47,7 +47,8 @@ skill = dj.summary(Q, obs, mask)                         # nse, kge, r, alpha, b
 
 `load_parameters(path, subset=ids)` selects and orders catchments by gauge id. Start the
 simulation three years before the scoring window and exclude the warm-up with `mask`. The files
-are those of release 1.0.0; `save_parameters` writes the same layout.
+`dCREST_CAMELS_v1.1_*` were calibrated with this code; the release 1.0.0 files
+(`dCREST_CAMELS_v1.0_*`) load the same way, and `save_parameters` writes the same layout.
 
 ## Calibrate
 
@@ -61,8 +62,8 @@ The default `AdamSchedule` is the schedule of the paper: four phases of 512 step
 rates 0.05, 0.03, 0.02 and 0.012, each decaying on a cosine to a tenth; phases 2–4 restart from
 every unit's best iterate plus noise of 0.60, 0.40 and 0.25 in the unconstrained variables;
 start 0 begins at `dj.DEFAULTS`, the others at those values plus noise of 0.5. All starts and
-units run in one batch: 6 × 665 catchments over 4,383 days take about three minutes on one
-free RTX 4500 Ada, plus one minute of compilation. `res.params` is `(starts, N, 16)`, `res.loss` the best training loss `(starts, N)`,
+units run in one batch: 6 × 665 catchments over 4,383 days take 165 s on one free RTX 4500
+Ada, plus 48 s of compilation; one run takes about an hour on eight CPU cores. `res.params` is `(starts, N, 16)`, `res.loss` the best training loss `(starts, N)`,
 `res.history`, `res.phase_params` and `res.grad0` the loss history, the sets at each phase end
 and the first gradient. The loss is `dj.nse_loss`: 1 − NSE with the observed variance floored
 at 0.1 mm² d⁻², over units with at least 730 observed days.

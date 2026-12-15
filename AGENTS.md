@@ -8,9 +8,18 @@ will verify claims by running things.
 ## What this is
 
 `dcrest` is the CREST rainfall–runoff model — the hydrologic core of the EF5
-operational forecasting system — reimplemented in PyTorch so that discharge is
+operational forecasting system — reimplemented so that discharge is
 differentiable with respect to **both** the parameters and the meteorological
-forcing.
+forcing. Two implementations of the same equations live here:
+
+- `dcrest.jax` (release 1.1.0, the default): the whole time loop, its gradient
+  and the optimiser update compile into one XLA program. The paper's results and
+  the `v1.1` parameter sets come from this code. Docs: `docs/jax.md`.
+- `dcrest` (PyTorch, release 1.0.0): unchanged API, optional dependency. The
+  rules, examples 01–05 and most of this file describe it.
+
+Do not let the two diverge: a change to the physics goes into both, and
+`tests/test_jax_*.py` compares them where both libraries are installed.
 
 Two consequences, and they are the reason the package exists:
 
@@ -28,12 +37,16 @@ catchments, calibrated and scored under the community benchmark protocol, in
 ## Run something in 60 seconds
 
 ```bash
-pip install -e ".[test]"
+pip install -e ".[jax,test]"                 # JAX
+pytest -q tests/test_jax_*.py                # 12 tests, ~1 min on a CPU
+python examples/06_jax_quickstart.py
+
+pip install -e ".[torch,test]"               # PyTorch (plain ".[test]" no longer installs torch)
 python scripts/selfcheck.py     # 8 checks, ~20 s, non-zero exit if anything is broken
 ```
 
-That is the fastest way to know the checkout works. It runs the model, checks
-that gradients reach the forcing and every parameter, loads all four released
+`selfcheck.py` is the fastest way to know a PyTorch checkout works. It runs the model, checks
+that gradients reach the forcing and every parameter, loads the four release 1.0.0
 parameter sets, and reproduces the published test NSE from the bundled sample.
 Then:
 
@@ -53,6 +66,7 @@ have what you need.
 | `03_calibrate.py` | gradient-descent calibration of 8 catchments at once | ~2 min |
 | `04_invert_the_forcing.py` | freeze the model, solve for precipitation | ~3 min |
 | `05_gradient_health.py` | find parameters that receive no gradient | 17 s |
+| `06_jax_quickstart.py` | the JAX API: simulate, released sets, calibrate, zero-gradient flags | ~1 min |
 
 ## The five rules
 
@@ -102,7 +116,8 @@ reports medians across catchments.
 
 ```
 src/dcrest/
-  model.py       CrestConfig, simulate(), CrestLumped   ← start here
+  jax/           the JAX implementation: model, kernels, routing, calibrate, sce, io, diagnostics
+  model.py       CrestConfig, simulate(), CrestLumped   ← start here (PyTorch)
   params.py      bounds, defaults, raw↔physical transforms, gradient diagnostics
   metrics.py     NSE / KGE
   io.py          parameter sets: save/load with provenance
@@ -129,12 +144,16 @@ docs/
 
 | file | basins | forcing | params | median test NSE |
 |---|---|---|---|---|
+| `dCREST_CAMELS_v1.1_daymet665` | 665 | Daymet | 16 | 0.661 |
+| `dCREST_CAMELS_v1.1_maurer528` | 528 | Maurer | 16 | 0.661 |
 | `dCREST_CAMELS_v1.0_daymet665` | 665 | Daymet | 16 | 0.662 |
 | `dCREST_CAMELS_v1.0_maurer528` | 528 | Maurer | 16 | 0.659 |
 | `dCREST_CAMELS_v1.0t_tension665` | 665 | Daymet | 17 | 0.669 |
 | `dCREST_CAMELS_v2A_inversion_decoder` | 665 | Daymet | 16 | — (different protocol) |
 
-**v1.0 is the default choice.** Test window is 1989-10-01..1999-09-30, which the
+**v1.1 is the default choice** (calibrated with `dcrest.jax`, the sets of the
+paper; six runs each in `camels/members_v1.1/`). v1.0 holds the release 1.0.0
+sets of the same model. Test window is 1989-10-01..1999-09-30, which the
 calibration never touched.
 
 **v2A is a trap in two ways.** It was calibrated 1983–2000 for a study needing a
@@ -142,11 +161,11 @@ frozen model over 2003–2014, so its calibration period *contains* the benchmar
 test window — never score it there. And it predates the provenance format: its
 metadata holds only `ids`, `bounds` and `uh_kmin_h`, so it has no stored metrics
 and `config_from_meta` fills `dt_hours` and `uh_nstep` from defaults. A loop over
-all four sets that reads `meta["metric_test_nse"]` raises `KeyError` on v2A.
+all sets that reads `meta["metric_test_nse"]` raises `KeyError` on v2A.
 
 ## Things that will bite you
 
-- **Contended GPU.** The model is a long recursion over short steps, so it is
+- **Contended GPU (PyTorch).** The model is a long recursion over short steps, so it is
   kernel-launch bound, not compute bound: expect under 10% utilisation. Set
   `compile_step=True` for an ~8× speed-up on long runs, and run several jobs
   concurrently rather than trying to make one job saturate the card.
@@ -159,6 +178,10 @@ all four sets that reads `meta["metric_test_nse"]` raises `KeyError` on v2A.
 - **float32 vs float64.** The compiled and eager paths agree to ~1e-14 in
   float64 but differ by a few times 1e-6 in float32 after several hundred
   recursive steps, because fusion reassociates additions. Both are correct.
+- **JAX GPU runs are not bitwise repeatable across processes.** XLA autotuning
+  can pick different kernels, so the same seed gives slightly different
+  calibrations in a new process. Set `XLA_FLAGS=--xla_gpu_autotune_level=0` when
+  two runs must match; compare medians, not individual catchments.
 - **NaN in observations is normal.** USGS discharge has gaps. Always pass a
   mask; the metrics take one.
 
@@ -172,7 +195,8 @@ python scripts/verify.py     # numerical identity: finite differences, water
                              # balance, checkpointing, CPU vs CUDA
 ```
 
-`selfcheck.py` and `pytest` are self-contained and are what CI runs.
+For `dcrest.jax`: `pytest -q tests/test_jax_*.py`. `selfcheck.py` and `pytest`
+are self-contained and are what CI runs.
 
 `verify.py` goes further but **three of its rows need an external reference
 implementation** that is not in this repository. Without it those rows print

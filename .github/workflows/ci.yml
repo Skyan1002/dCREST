@@ -35,3 +35,23 @@ jobs:
         run: python scripts/verify.py --quick
       - name: Docs match the code
         run: python scripts/gen_parameter_table.py --check
+
+  jax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install (no PyTorch)
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[jax,test]"
+      - name: JAX tests
+        env:
+          JAX_PLATFORMS: cpu
+        run: pytest -q tests/test_jax_*.py
+      - name: JAX example
+        env:
+          JAX_PLATFORMS: cpu
+        run: python examples/06_jax_quickstart.py
