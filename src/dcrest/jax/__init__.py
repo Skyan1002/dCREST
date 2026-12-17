@@ -20,7 +20,7 @@ Released parameters (load the configuration from the file, never a bare ``CrestC
 >>> params, meta = dj.load_parameters("camels/dCREST_CAMELS_v1.0_daymet665.npz")  # doctest: +SKIP
 >>> Q = dj.simulate(P, T, E, params, dj.config_from_meta(meta))                   # doctest: +SKIP
 
-Calibration (six Adam starts side by side) and the zero-gradient check
+Calibration (ten Adam starts side by side) and the zero-gradient check
 >>> res = dj.calibrate(P, T, E, obs, area_km2, mask=mask)                         # doctest: +SKIP
 >>> best, start = dj.select_best(res)                                             # doctest: +SKIP
 >>> dead = dj.zero_gradient_flags(P, T, E, obs, best, mask=mask)                  # doctest: +SKIP

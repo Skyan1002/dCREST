@@ -7,8 +7,8 @@ calibrated parameter sets for 665 CAMELS-US catchments.
 
 The whole simulation, its derivative and the optimiser update are compiled into
 one program, so gradient-based calibration of hundreds of catchments takes
-minutes: six Adam calibration runs of all 665 CAMELS-US catchments take
-under four minutes on one workstation GPU, compilation included, and one run takes about an
+minutes: ten Adam calibration runs of all 665 CAMELS-US catchments take
+under five minutes on one workstation GPU, compilation included, and one run takes about an
 hour on eight CPU cores. Because discharge is differentiable with respect to
 the parameters (and the forcing), the objective, the forcing product or a model
 component can be changed without new sensitivity code, and the model can be
@@ -64,7 +64,7 @@ under the unit-hydrograph clamp and parameter ranges it was fitted under.
 ### Calibrating
 
 ```python
-res = dj.calibrate(P, T, E, obs, area_km2, mask=train_days)  # six Adam starts, 2,048 steps each
+res = dj.calibrate(P, T, E, obs, area_km2, mask=train_days)  # ten Adam starts, 2,048 steps each
 best, start = dj.select_best(res)       # per catchment: the start with the best training NSE
 dj.save_parameters("mine.npz", best, ids, config=dj.CrestConfig())
 flags = dj.zero_gradient_flags(P, T, E, obs, best, mask=train_days)   # inert parameters
@@ -125,16 +125,16 @@ so nothing needs downloading.
 ## dCREST-CAMELS parameter sets
 
 In `camels/`, as `.npz` (with provenance) and `.csv` (one row per gauge); the
-six runs behind each set are in `camels/members/`.
+ten runs behind each set are in `camels/members/`.
 
 | file | catchments | forcing | params | median test NSE |
 |---|---|---|---|---|
-| `dCREST_CAMELS_v1.0_daymet665` | 665 | Daymet | 16 | 0.662 |
-| `dCREST_CAMELS_v1.0_maurer528` | 528 | Maurer | 16 | 0.663 |
+| `dCREST_CAMELS_v1.0_daymet665` | 665 | Daymet | 16 | 0.661 |
+| `dCREST_CAMELS_v1.0_maurer528` | 528 | Maurer | 16 | 0.661 |
 
 Calibrated with `dcrest.jax.calibrate` and scored under the community benchmark
 protocol (Newman et al. 2017; Kratzert et al. 2019): train 1999-10-01 to
-2008-09-30, **test 1989-10-01 to 1999-09-30**, six Adam runs, per catchment the
+2008-09-30, **test 1989-10-01 to 1999-09-30**, ten Adam runs, per catchment the
 run with the best *training* NSE — the same best-of-N-on-calibration rule behind
 the published SAC-SMA benchmark, so the numbers are directly comparable.
 
@@ -143,14 +143,14 @@ Test window 1989–1999, Maurer precipitation, the 528 shared catchments of the
 
 | model | median test NSE | paired ΔNSE (dCREST − model) |
 |---|---|---|
-| LSTM, regional (Kratzert et al. 2019) | 0.760 | −0.081 |
-| HBV upper benchmark (mean of 100 calibrated runs) | 0.679 | −0.006 |
-| dCREST, mean of the 6 Adam runs | 0.673 | – |
+| LSTM, regional (Kratzert et al. 2019) | 0.760 | −0.078 |
+| HBV upper benchmark (mean of 100 calibrated runs) | 0.679 | −0.004 |
+| dCREST, mean of the 10 Adam runs | 0.673 | – |
 | mHM (489 catchments) | 0.665 | +0.000 |
-| SAC-SMA + Snow-17, calibrated 1980–1995 (overlaps the test window) | 0.664 | −0.007 |
-| **dCREST v1.0, best of 6 (this release)** | **0.663** | – |
-| SAC-SMA + Snow-17, calibrated 1999–2008 (period-matched) | 0.608 | +0.039 |
-| VIC | 0.554 | +0.079 |
+| SAC-SMA + Snow-17, calibrated 1980–1995 (overlaps the test window) | 0.664 | −0.005 |
+| **dCREST v1.0, selected run of 10 (this release)** | **0.661** | – |
+| SAC-SMA + Snow-17, calibrated 1999–2008 (period-matched) | 0.608 | +0.041 |
+| VIC | 0.554 | +0.086 |
 
 See [`docs/camels.md`](docs/camels.md).
 
@@ -189,9 +189,9 @@ ranges and what it trades off against.
 
 The soil-runoff kernel agrees with a NumPy port of EF5's `CRESTModel.cpp`
 (itself verified against the C++) to single-precision round-off. The water
-balance closes to 9e-15 (relative, float64), also with Snow-17; automatic and
+balance closes to 2e-14 (relative, float64), also with Snow-17; automatic and
 central finite-difference derivatives agree (median relative error 6e-7); and
-the JAX and PyTorch implementations agree to 9e-13 mm/day in float64 for the
+the JAX and PyTorch implementations agree to 2e-12 mm/day in float64 for the
 665 released catchments. `pytest tests/test_jax_*.py` runs the checks that need
 no external data; the scripts behind every verification number of the paper are in
 the Zenodo archive.
@@ -218,7 +218,7 @@ workstation (RTX 4500 Ada; eight cores of a Xeon E5-2687W v4):
 | forward simulation, GPU | 0.0126 s | 0.92 s |
 | gradient (forward and backward pass), GPU | 0.054 s | 8.82 s |
 | one Adam run of 2,048 steps, GPU | 109 s + 49 s compilation | — |
-| six Adam runs side by side, GPU | 165 s + 46 s compilation | — |
+| ten Adam runs side by side, GPU | 200 s + 50 s compilation | — |
 | one Adam run of 2,048 steps, 8 CPU cores | 66 min + 5 s compilation | — |
 
 The model is a long recursion over short steps. The PyTorch implementation calls
@@ -280,7 +280,7 @@ AGENTS.md         orientation for coding agents
 
 Cite the release with the metadata in `CITATION.cff` (GitHub's "Cite this
 repository") and the Zenodo archive of code, parameter sets and calibration runs,
-https://doi.org/10.5281/zenodo.25258166. Model lineage: Wang et al. (2011), CREST;
+https://doi.org/10.5281/zenodo.25313972. Model lineage: Wang et al. (2011), CREST;
 Chen et al. (2023), the CRESTv3.0 groundwater bucket; EF5 (Flamig et al., 2020;
 HyDROS Lab / NOAA National Weather Service).
 

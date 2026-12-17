@@ -52,7 +52,7 @@ layout (the PyTorch implementation reads it too).
 ## Calibrate
 
 ```python
-res = dj.calibrate(P, T, E, obs, area_km2, mask=mask)    # six Adam starts, 2,048 steps each
+res = dj.calibrate(P, T, E, obs, area_km2, mask=mask)    # ten Adam starts, 2,048 steps each
 best, start = dj.select_best(res)                        # per unit: the start with the best training NSE
 dj.save_parameters("mine.npz", best, ids, config=dj.CrestConfig())
 ```

@@ -123,7 +123,7 @@ src/dcrest/
   io.py          parameter sets: save/load with provenance
   kernels/       snow, canopy, soil (VIC curve + aquifer), reservoir
   routing/       Gamma unit hydrograph
-camels/          released parameter sets (npz + csv) and the six runs behind each (members/)
+camels/          released parameter sets (npz + csv) and the ten runs behind each (members/)
 examples/        numbered, runnable, self-checking
   data/          8-basin CAMELS sample so examples work offline
 scripts/
@@ -144,13 +144,13 @@ docs/
 
 | file | basins | forcing | params | median test NSE |
 |---|---|---|---|---|
-| `dCREST_CAMELS_v1.0_daymet665` | 665 | Daymet | 16 | 0.662 |
-| `dCREST_CAMELS_v1.0_maurer528` | 528 | Maurer | 16 | 0.663 |
+| `dCREST_CAMELS_v1.0_daymet665` | 665 | Daymet | 16 | 0.661 |
+| `dCREST_CAMELS_v1.0_maurer528` | 528 | Maurer | 16 | 0.661 |
 
-Calibrated with `dcrest.jax.calibrate` (degree-day snow); the six runs behind
+Calibrated with `dcrest.jax.calibrate` (degree-day snow); the ten runs behind
 each set are in `camels/members/`. Test window is 1989-10-01..1999-09-30, which
 the calibration never touched. The Snow-17 calibrations of the paper are in the
-Zenodo archive (https://doi.org/10.5281/zenodo.25258166), not here.
+Zenodo archive (https://doi.org/10.5281/zenodo.25313972), not here.
 
 ## Things that will bite you
 

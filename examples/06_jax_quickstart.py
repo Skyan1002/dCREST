@@ -10,7 +10,7 @@ Needs `jax` and `numpy` only. On the 8-catchment CAMELS sample it
 4. lists the parameters whose derivative is exactly zero at the calibrated values.
 
 Step 3 is a demonstration (256 steps, two starts); the released sets used the default schedule,
-`dcrest.jax.calibrate(..., n_starts=6)`: 2,048 steps in four phases from six starts.
+`dcrest.jax.calibrate(..., n_starts=10)`: 2,048 steps in four phases from ten starts.
 """
 import os
 import time

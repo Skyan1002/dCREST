@@ -37,6 +37,12 @@ authors:
   - family-names: Saharia
     given-names: Manabendra
     affiliation: "Indian Institute of Technology Delhi"
+  - family-names: Shen
+    given-names: Xinyi
+    affiliation: "University of Wisconsin-Milwaukee"
+  - family-names: Vergara
+    given-names: Humberto
+    affiliation: "The University of Iowa"
   - family-names: Yang
     given-names: Tiantian
     affiliation: "University of Michigan"
@@ -49,12 +55,12 @@ authors:
     orcid: "https://orcid.org/0000-0001-8720-242X"
 license: MIT
 repository-code: "https://github.com/Skyan1002/dCREST"
-version: "1.0.0"
+version: "1.0.1"
 identifiers:
   - type: doi
-    value: "10.5281/zenodo.25258166"
+    value: "10.5281/zenodo.25313972"
     description: "Zenodo archive of dCREST v1.0 with the parameter sets, calibration records and analysis scripts"
-date-released: "2026-12-15"
+date-released: "2026-12-16"
 keywords:
   - hydrology
   - rainfall-runoff

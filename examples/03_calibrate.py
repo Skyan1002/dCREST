@@ -10,7 +10,7 @@ bounds by construction: no clipping, no penalty terms, no rejected proposals.
 
 This is a deliberately small demonstration: a 1-year window, one seed, 80
 iterations. **It will not match the released set**, which used the full
-9-year window, 2048 iterations in four restart phases, and the best of six seeds
+9-year window, 2048 iterations in four restart phases, and the best of ten seeds
 per catchment. For that, see `scripts/calibrate_camels.py`.
 
 Speed note. The model is a long recursion over short steps, so it is bound by

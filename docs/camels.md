@@ -16,7 +16,7 @@ Newman et al. (2017) and Kratzert et al. (2019):
 * loss `1 − NSE` per catchment with the observed variance floored at
   0.1 mm² d⁻²; catchments with fewer than 730 observed training days are not fitted
 
-Six Adam runs per configuration with `dcrest.jax.calibrate` and its default
+Ten Adam runs per configuration with `dcrest.jax.calibrate` and its default
 schedule (2,048 steps in four restart phases, per-catchment best-iterate
 tracking, seed 20261211), all side by side in one batch on one GPU, with XLA
 autotuning off so that a rerun reproduces the files bit for bit. The released
@@ -27,11 +27,11 @@ best-of-N-on-calibration rule behind the published SAC-SMA benchmark.
 
 | file | catchments | forcing | params | median test NSE |
 |---|---|---|---|---|
-| `dCREST_CAMELS_v1.0_daymet665` | 665 | Daymet | 16 | 0.662 |
-| `dCREST_CAMELS_v1.0_maurer528` | 528 | Maurer | 16 | 0.663 |
+| `dCREST_CAMELS_v1.0_daymet665` | 665 | Daymet | 16 | 0.661 |
+| `dCREST_CAMELS_v1.0_maurer528` | 528 | Maurer | 16 | 0.661 |
 
-`members/` holds each of the six runs behind each set (`..._run0` starts from the
-default values, runs 1–5 from perturbed starts). Each `.npz` stores the
+`members/` holds each of the ten runs behind each set (`..._run0` starts from the
+default values, runs 1–9 from perturbed starts). Each `.npz` stores the
 parameters, `area_km2`, the bounds, the unit-hydrograph settings, the snow scheme,
 per-catchment metrics (`metric_train_nse`, `metric_test_nse`, `metric_test_kge`,
 `metric_selected_run`) and provenance (`prov_*`); the `.csv` has one row per gauge.
@@ -49,25 +49,25 @@ median over catchments of dCREST minus the published score of the reference:
 
 | model | median test NSE | paired ΔNSE (dCREST − model) |
 |---|---|---|
-| LSTM, regional (Kratzert et al. 2019) | 0.760 | −0.081 |
-| HBV upper benchmark (mean of 100 calibrated runs) | 0.679 | −0.006 |
-| dCREST, mean of the 6 Adam runs | 0.673 | – |
+| LSTM, regional (Kratzert et al. 2019) | 0.760 | −0.078 |
+| HBV upper benchmark (mean of 100 calibrated runs) | 0.679 | −0.004 |
+| dCREST, mean of the 10 Adam runs | 0.673 | – |
 | mHM (489 catchments) | 0.665 | +0.000 |
-| SAC-SMA + Snow-17, calibrated 1980–1995 (overlaps the test window) | 0.664 | −0.007 |
-| **dCREST v1.0, best of 6 (this release)** | **0.663** | – |
-| SAC-SMA + Snow-17, calibrated 1999–2008 (period-matched) | 0.608 | +0.039 |
-| VIC | 0.554 | +0.079 |
+| SAC-SMA + Snow-17, calibrated 1980–1995 (overlaps the test window) | 0.664 | −0.005 |
+| **dCREST v1.0, selected run of 10 (this release)** | **0.661** | – |
+| SAC-SMA + Snow-17, calibrated 1999–2008 (period-matched) | 0.608 | +0.041 |
+| VIC | 0.554 | +0.086 |
 
 The SAC-SMA set calibrated on 1980–1995 has six of the ten test years in its
 calibration period and is context only. The HBV upper benchmark is the mean of
-100 calibrated runs; scored the same way, the mean of the six dCREST runs reaches
-a median NSE of 0.673 (+0.004 against HBV).
+100 calibrated runs; scored the same way, the mean of the ten dCREST runs reaches
+a median NSE of 0.673 (paired +0.006 against HBV on common days).
 
 ## Reproducing
 
 The calibration, selection and scoring scripts, the forcing archive and every
 result file of the paper are in the Zenodo archive
-(https://doi.org/10.5281/zenodo.25258166). With the forcing in place, one set
+(https://doi.org/10.5281/zenodo.25313972). With the forcing in place, one set
 takes about four minutes on an RTX 4500 Ada:
 
 ```bash

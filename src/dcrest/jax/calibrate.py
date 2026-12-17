@@ -122,7 +122,7 @@ def _host(x, dtype=None):
     return x.astype(dtype, copy=False)
 
 
-def calibrate(precip, tair, pet, obs, area_km2, *, mask=None, n_starts=6,
+def calibrate(precip, tair, pet, obs, area_km2, *, mask=None, n_starts=10,
               schedule=AdamSchedule(), seed=20261211, config=None, log_every=0,
               var_floor=0.10, min_obs=730, doy=None, elev_m=None):
     """Calibrate the parameters of every unit from ``n_starts`` starting points.
